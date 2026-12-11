@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>บันทึกประกันเครื่องใช้ไฟฟ้า | Home Appliance Warranty</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
 
@@ -21,8 +22,8 @@
       box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
     }
     .modal-backdrop {
-      background-color: rgba(15, 23, 42, 0.55);
-      backdrop-filter: blur(3px);
+      background-color: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(4px);
     }
     .fab-shadow {
       box-shadow: 0 6px 20px rgba(37, 99, 235, 0.4);
@@ -31,26 +32,82 @@
 </head>
 <body class="max-w-md mx-auto min-h-screen relative">
 
+  <!-- === LOGIN SCREEN (USER + PIN 4 หลัก) === -->
+  <div id="loginScreen" class="fixed inset-0 bg-slate-900/95 z-50 flex items-center justify-center p-5">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl space-y-5">
+      <div class="text-center space-y-2">
+        <div class="w-14 h-14 rounded-2xl bg-blue-600 text-white flex items-center justify-center text-2xl mx-auto shadow-lg">
+          <i class="fa-solid fa-shield-halved"></i>
+        </div>
+        <h1 class="text-lg font-bold text-slate-800">บันทึกประกันเครื่องใช้ไฟฟ้า</h1>
+        <p class="text-xs text-slate-500">กรอกชื่อผู้ใช้และ PIN 4 หลัก เพื่อเข้าพื้นที่เก็บข้อมูลส่วนตัว (ซิงก์ออนไลน์ทุกเครื่อง)</p>
+      </div>
+
+      <form onsubmit="handleLogin(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">ชื่อผู้ใช้ (User)</label>
+          <div class="relative">
+            <i class="fa-solid fa-user absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input type="text" id="loginUserInput" required autocomplete="username"
+              placeholder="เช่น milk, jinny หรือเบอร์โทร"
+              class="w-full pl-9 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">รหัส PIN 4 หลัก</label>
+          <div class="relative">
+            <i class="fa-solid fa-key absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input type="password" id="loginPinInput" required inputmode="numeric" pattern="[0-9]{4}" maxlength="4"
+              placeholder="ตัวเลข 4 หลัก เช่น 1234"
+              class="w-full pl-9 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm tracking-widest focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+
+        <button type="submit"
+          class="w-full py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm shadow-md transition active:scale-[0.98]">
+          เข้าใช้งาน <i class="fa-solid fa-arrow-right ml-1"></i>
+        </button>
+      </form>
+
+      <p class="text-[11px] text-center text-slate-400 leading-relaxed">
+        * ใช้ชื่อและ PIN เดิมเมื่อเปิดจากเครื่องอื่น ข้อมูลจะซิงก์มาให้ทันที
+      </p>
+    </div>
+  </div>
+
   <!-- === HEADER & SUMMARY === -->
   <header class="glass-header text-white px-4 pt-5 pb-6 rounded-b-3xl shadow-md">
     <div class="flex items-center justify-between mb-4">
-      <div class="flex items-center gap-2.5">
-        <div class="w-10 h-10 rounded-2xl bg-white/15 flex items-center justify-center text-lg">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-10 h-10 rounded-2xl bg-white/15 flex items-center justify-center text-lg shrink-0">
           <i class="fa-solid fa-shield-halved text-sky-300"></i>
         </div>
-        <div>
-          <h1 class="text-base font-semibold leading-tight">บันทึกประกันเครื่องใช้ไฟฟ้า</h1>
-          <p class="text-[11px] text-sky-200">เช็กวันเคลม • วันหมดอายุ • ลิงก์ลงทะเบียน</p>
+        <div class="min-w-0">
+          <h1 class="text-base font-semibold leading-tight truncate">บันทึกประกันเครื่องใช้ไฟฟ้า</h1>
+          <div class="flex items-center gap-1.5 mt-0.5">
+            <span class="inline-flex items-center gap-1 text-[11px] bg-white/15 px-2 py-0.5 rounded-full text-sky-100">
+              <i class="fa-solid fa-user text-[9px]"></i> <span id="currentUserDisplay">-</span>
+            </span>
+            <span id="syncIndicator" class="text-[10px] text-emerald-300 hidden">
+              <i class="fa-solid fa-cloud-check"></i> ซิงก์แล้ว
+            </span>
+          </div>
         </div>
       </div>
-      <div class="flex items-center gap-1.5">
+
+      <div class="flex items-center gap-1.5 shrink-0">
         <button onclick="openCustomModal()" title="จัดการเครื่องใช้ไฟฟ้าเพิ่มเอง (สูงสุด 5 ชิ้น)"
           class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center text-sm transition">
           <i class="fa-solid fa-sliders"></i>
         </button>
-        <button onclick="openBackupModal()" title="สำรอง/นำเข้าข้อมูล"
+        <button onclick="openBackupModal()" title="สำรอง/นำเข้า JSON"
           class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center text-sm transition">
           <i class="fa-solid fa-cloud-arrow-down"></i>
+        </button>
+        <button onclick="logoutUser()" title="เปลี่ยนผู้ใช้"
+          class="w-9 h-9 rounded-xl bg-rose-500/30 hover:bg-rose-500/50 flex items-center justify-center text-sm transition">
+          <i class="fa-solid fa-right-from-bracket"></i>
         </button>
       </div>
     </div>
@@ -112,7 +169,6 @@
       <form id="recordForm" onsubmit="saveRecord(event)" class="space-y-3.5">
         <input type="hidden" id="editId" />
 
-        <!-- Zone -->
         <div>
           <label class="block text-xs font-medium text-slate-600 mb-1">โซนเครื่องใช้ไฟฟ้า</label>
           <select id="zoneSelect" onchange="onZoneChange()" required
@@ -120,7 +176,6 @@
           </select>
         </div>
 
-        <!-- Appliance Type -->
         <div>
           <div class="flex items-center justify-between mb-1">
             <label class="text-xs font-medium text-slate-600">ประเภทเครื่องใช้ไฟฟ้า</label>
@@ -133,7 +188,6 @@
           </select>
         </div>
 
-        <!-- Brand -->
         <div>
           <label class="block text-xs font-medium text-slate-600 mb-1">ยี่ห้อ (Brand)</label>
           <select id="brandSelect" onchange="onBrandChange()" required
@@ -143,14 +197,12 @@
             class="hidden mt-2 w-full px-3.5 py-2.5 bg-white border border-blue-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
         </div>
 
-        <!-- Model / Serial -->
         <div>
           <label class="block text-xs font-medium text-slate-600 mb-1">รุ่น / Serial No. (ไม่บังคับ)</label>
           <input type="text" id="modelInput" placeholder="เช่น MR-FX38EN หรือ S/N 123456"
             class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
         </div>
 
-        <!-- Dates -->
         <div class="grid grid-cols-2 gap-2.5">
           <div>
             <label class="block text-xs font-medium text-slate-600 mb-1">วันเริ่มเคลม / เริ่มประกัน *</label>
@@ -164,7 +216,6 @@
           </div>
         </div>
 
-        <!-- Quick Warranty Period Helper -->
         <div class="flex items-center gap-1.5 flex-wrap">
           <span class="text-[11px] text-slate-500">ตั้งวันหมดอายุเร็ว:</span>
           <button type="button" onclick="addWarrantyYears(1)" class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-[11px] font-medium">+1 ปี</button>
@@ -174,7 +225,6 @@
           <button type="button" onclick="addWarrantyYears(10)" class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-[11px] font-medium">+10 ปี</button>
         </div>
 
-        <!-- Registration Link -->
         <div>
           <label class="block text-xs font-medium text-slate-600 mb-1">ลิงก์การลงทะเบียนประกัน (URL)</label>
           <div class="relative">
@@ -184,14 +234,13 @@
           </div>
         </div>
 
-        <!-- Notes -->
         <div>
           <label class="block text-xs font-medium text-slate-600 mb-1">หมายเหตุเพิ่มเติม</label>
           <textarea id="noteInput" rows="2" placeholder="เช่น ซื้อจาก Shopee, ประกันคอมเพรสเซอร์ 10 ปี"
             class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
         </div>
 
-        <button type="submit"
+        <button type="submit" id="saveRecordBtn"
           class="w-full py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm shadow-md transition active:scale-[0.98]">
           <i class="fa-solid fa-floppy-disk mr-1.5"></i> บันทึกข้อมูล
         </button>
@@ -244,14 +293,14 @@
     <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
         <h2 class="text-base font-semibold text-slate-800 flex items-center gap-2">
-          <i class="fa-solid fa-database text-blue-600"></i> สำรอง / นำเข้าข้อมูล
+          <i class="fa-solid fa-database text-blue-600"></i> สำรอง / นำเข้าข้อมูล (JSON)
         </h2>
         <button onclick="closeBackupModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">
           <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
       <p class="text-xs text-slate-500 leading-relaxed">
-        ข้อมูลทั้งหมดถูกบันทึกไว้ในเบราว์เซอร์ของเครื่องนี้ สามารถส่งออกเป็นไฟล์ JSON เพื่อเก็บสำรองหรือย้ายไปเปิดบนเครื่องอื่นได้
+        ข้อมูลของคุณซิงก์ออนไลน์อัตโนมัติผ่าน Supabase แล้ว แต่สามารถส่งออกเป็นไฟล์ JSON เพื่อเก็บสำรองเพิ่มเติมได้
       </p>
       <div class="grid grid-cols-2 gap-3">
         <button onclick="exportData()" class="py-3 rounded-2xl bg-blue-600 text-white text-sm font-medium flex items-center justify-center gap-2">
@@ -268,8 +317,10 @@
   <script>
     // === CONFIG ===
     const CONFIG = {
-      STORAGE_RECORDS_KEY: 'appliance_warranty_records_v1',
-      STORAGE_CUSTOM_KEY: 'appliance_custom_types_v1',
+      SUPABASE_URL: 'https://hsfwmkvxbukazxsvqzzf.supabase.co',
+      SUPABASE_ANON_KEY: 'YOUR_SUPABASE_ANON_KEY', // <--- วาง anon / Publishable key ตรงนี้
+
+      STORAGE_SESSION_KEY: 'appliance_warranty_user_session_v1',
       MAX_CUSTOM_ITEMS: 5,
       EXPIRING_SOON_DAYS: 30,
       ZONES: [
@@ -364,11 +415,102 @@
       ]
     };
 
+    // === SUPABASE CLIENT ===
+    const isSupabaseConfigured =
+      CONFIG.SUPABASE_URL.startsWith('https://') &&
+      !CONFIG.SUPABASE_URL.includes('YOUR_PROJECT_ID') &&
+      !CONFIG.SUPABASE_ANON_KEY.includes('YOUR_SUPABASE_ANON_KEY');
+
+    const db = isSupabaseConfigured
+      ? window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY)
+      : null;
+
     // === STATE ===
-    let records = JSON.parse(localStorage.getItem(CONFIG.STORAGE_RECORDS_KEY) || '[]');
-    let customTypes = JSON.parse(localStorage.getItem(CONFIG.STORAGE_CUSTOM_KEY) || '[]');
+    let currentSession = JSON.parse(localStorage.getItem(CONFIG.STORAGE_SESSION_KEY) || 'null');
+    let records = [];
+    let customTypes = [];
     let activeZoneFilter = 'all';
     let activeStatusFilter = 'all';
+
+    // === AUTH (USER + PIN) ===
+    function handleLogin(e) {
+      e.preventDefault();
+      const rawUser = document.getElementById('loginUserInput').value.trim();
+      const pin = document.getElementById('loginPinInput').value.trim();
+      if (!rawUser || !/^\d{4}$/.test(pin)) {
+        alert('กรุณากรอกชื่อผู้ใช้และรหัส PIN ตัวเลข 4 หลัก');
+        return;
+      }
+      const userKey = `${rawUser.toLowerCase()}#${pin}`;
+      currentSession = { displayName: rawUser, userKey };
+      localStorage.setItem(CONFIG.STORAGE_SESSION_KEY, JSON.stringify(currentSession));
+      enterApp();
+    }
+
+    function logoutUser() {
+      if (!confirm('ต้องการออกจากบัญชีผู้ใช้ปัจจุบันใช่หรือไม่?')) return;
+      localStorage.removeItem(CONFIG.STORAGE_SESSION_KEY);
+      currentSession = null;
+      records = [];
+      customTypes = [];
+      document.getElementById('loginUserInput').value = '';
+      document.getElementById('loginPinInput').value = '';
+      document.getElementById('loginScreen').classList.remove('hidden');
+    }
+
+    async function enterApp() {
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('currentUserDisplay').textContent = currentSession.displayName;
+      await loadUserData();
+    }
+
+    // === DATA SYNC (SUPABASE + LOCAL FALLBACK) ===
+    function getLocalKey(suffix) {
+      return `appliance_${currentSession.userKey}_${suffix}`;
+    }
+
+    async function loadUserData() {
+      const container = document.getElementById('recordList');
+      container.innerHTML = `<div class="text-center py-10 text-xs text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-1.5"></i> กำลังโหลดข้อมูล...</div>`;
+
+      if (db) {
+        try {
+          const [recRes, custRes] = await Promise.all([
+            db.from('warranty_records').select('*').eq('user_key', currentSession.userKey),
+            db.from('warranty_custom_types').select('*').eq('user_key', currentSession.userKey)
+          ]);
+          if (recRes.error) throw recRes.error;
+          if (custRes.error) throw custRes.error;
+
+          records = (recRes.data || []).map(r => ({
+            id: r.id,
+            zoneId: r.zone_id,
+            type: r.type,
+            brand: r.brand,
+            model: r.model || '',
+            startDate: r.start_date,
+            expiryDate: r.expiry_date,
+            regLink: r.reg_link || '',
+            note: r.note || ''
+          }));
+          customTypes = (custRes.data || []).map(c => ({
+            id: c.id,
+            zoneId: c.zone_id,
+            name: c.name,
+            brands: Array.isArray(c.brands) ? c.brands : []
+          }));
+          document.getElementById('syncIndicator').classList.remove('hidden');
+        } catch (err) {
+          console.error(err);
+          alert('เชื่อมต่อ Supabase ไม่สำเร็จ กรุณาตรวจสอบ API Key หรือตารางฐานข้อมูล');
+        }
+      } else {
+        records = JSON.parse(localStorage.getItem(getLocalKey('records')) || '[]');
+        customTypes = JSON.parse(localStorage.getItem(getLocalKey('custom')) || '[]');
+      }
+
+      renderRecords();
+    }
 
     // === LOGIC ===
     function escapeHtml(str = '') {
@@ -655,8 +797,11 @@
       modal.classList.remove('flex');
     }
 
-    function saveRecord(e) {
+    async function saveRecord(e) {
       e.preventDefault();
+      const btn = document.getElementById('saveRecordBtn');
+      btn.disabled = true;
+
       const id = document.getElementById('editId').value;
       const brandVal = document.getElementById('brandSelect').value;
       const finalBrand = brandVal === '__other__' ? document.getElementById('customBrandInput').value.trim() : brandVal;
@@ -673,21 +818,49 @@
         note: document.getElementById('noteInput').value.trim()
       };
 
+      if (db) {
+        const { error } = await db.from('warranty_records').upsert({
+          id: payload.id,
+          user_key: currentSession.userKey,
+          zone_id: payload.zoneId,
+          type: payload.type,
+          brand: payload.brand,
+          model: payload.model,
+          start_date: payload.startDate,
+          expiry_date: payload.expiryDate,
+          reg_link: payload.regLink,
+          note: payload.note
+        });
+        if (error) {
+          alert('บันทึกไม่สำเร็จ: ' + error.message);
+          btn.disabled = false;
+          return;
+        }
+      }
+
       if (id) {
         records = records.map(r => r.id === id ? payload : r);
       } else {
         records.push(payload);
       }
 
-      localStorage.setItem(CONFIG.STORAGE_RECORDS_KEY, JSON.stringify(records));
+      if (!db) localStorage.setItem(getLocalKey('records'), JSON.stringify(records));
+      btn.disabled = false;
       closeRecordModal();
       renderRecords();
     }
 
-    function deleteRecord(id) {
+    async function deleteRecord(id) {
       if (!confirm('ต้องการลบรายการเครื่องใช้ไฟฟ้านี้ใช่หรือไม่?')) return;
+      if (db) {
+        const { error } = await db.from('warranty_records').delete().eq('id', id).eq('user_key', currentSession.userKey);
+        if (error) {
+          alert('ลบข้อมูลไม่สำเร็จ: ' + error.message);
+          return;
+        }
+      }
       records = records.filter(r => r.id !== id);
-      localStorage.setItem(CONFIG.STORAGE_RECORDS_KEY, JSON.stringify(records));
+      if (!db) localStorage.setItem(getLocalKey('records'), JSON.stringify(records));
       renderRecords();
     }
 
@@ -736,24 +909,46 @@
       }).join('');
     }
 
-    function saveCustomAppliance(e) {
+    async function saveCustomAppliance(e) {
       e.preventDefault();
       if (customTypes.length >= CONFIG.MAX_CUSTOM_ITEMS) return;
       const zoneId = document.getElementById('customZoneSelect').value;
       const name = document.getElementById('customTypeName').value.trim();
       const brandsRaw = document.getElementById('customTypeBrands').value.trim();
       const brands = brandsRaw ? brandsRaw.split(',').map(b => b.trim()).filter(Boolean) : [];
+      const newItem = { id: 'cust_' + Date.now(), zoneId, name, brands };
 
-      customTypes.push({ id: 'cust_' + Date.now(), zoneId, name, brands });
-      localStorage.setItem(CONFIG.STORAGE_CUSTOM_KEY, JSON.stringify(customTypes));
+      if (db) {
+        const { error } = await db.from('warranty_custom_types').insert({
+          id: newItem.id,
+          user_key: currentSession.userKey,
+          zone_id: newItem.zoneId,
+          name: newItem.name,
+          brands: newItem.brands
+        });
+        if (error) {
+          alert('บันทึกตัวเลือกไม่สำเร็จ: ' + error.message);
+          return;
+        }
+      }
+
+      customTypes.push(newItem);
+      if (!db) localStorage.setItem(getLocalKey('custom'), JSON.stringify(customTypes));
       document.getElementById('customForm').reset();
       renderCustomList();
       onZoneChange(name);
     }
 
-    function deleteCustomAppliance(id) {
+    async function deleteCustomAppliance(id) {
+      if (db) {
+        const { error } = await db.from('warranty_custom_types').delete().eq('id', id).eq('user_key', currentSession.userKey);
+        if (error) {
+          alert('ลบตัวเลือกไม่สำเร็จ: ' + error.message);
+          return;
+        }
+      }
       customTypes = customTypes.filter(c => c.id !== id);
-      localStorage.setItem(CONFIG.STORAGE_CUSTOM_KEY, JSON.stringify(customTypes));
+      if (!db) localStorage.setItem(getLocalKey('custom'), JSON.stringify(customTypes));
       renderCustomList();
       onZoneChange();
     }
@@ -772,12 +967,12 @@
     }
 
     function exportData() {
-      const data = { records, customTypes, exportedAt: new Date().toISOString() };
+      const data = { user: currentSession.displayName, records, customTypes, exportedAt: new Date().toISOString() };
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `appliance-warranty-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `appliance-warranty-${currentSession.displayName}-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
     }
@@ -786,14 +981,44 @@
       const file = e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = ev => {
+      reader.onload = async ev => {
         try {
           const parsed = JSON.parse(ev.target.result);
-          if (Array.isArray(parsed.records)) records = parsed.records;
-          if (Array.isArray(parsed.customTypes)) customTypes = parsed.customTypes.slice(0, CONFIG.MAX_CUSTOM_ITEMS);
-          localStorage.setItem(CONFIG.STORAGE_RECORDS_KEY, JSON.stringify(records));
-          localStorage.setItem(CONFIG.STORAGE_CUSTOM_KEY, JSON.stringify(customTypes));
-          renderRecords();
+          const importedRecords = Array.isArray(parsed.records) ? parsed.records : [];
+          const importedCustom = Array.isArray(parsed.customTypes) ? parsed.customTypes.slice(0, CONFIG.MAX_CUSTOM_ITEMS) : [];
+
+          if (db) {
+            if (importedRecords.length > 0) {
+              await db.from('warranty_records').upsert(importedRecords.map(r => ({
+                id: r.id,
+                user_key: currentSession.userKey,
+                zone_id: r.zoneId,
+                type: r.type,
+                brand: r.brand,
+                model: r.model || '',
+                start_date: r.startDate,
+                expiry_date: r.expiryDate,
+                reg_link: r.regLink || '',
+                note: r.note || ''
+              })));
+            }
+            if (importedCustom.length > 0) {
+              await db.from('warranty_custom_types').upsert(importedCustom.map(c => ({
+                id: c.id,
+                user_key: currentSession.userKey,
+                zone_id: c.zoneId,
+                name: c.name,
+                brands: c.brands || []
+              })));
+            }
+            await loadUserData();
+          } else {
+            records = importedRecords;
+            customTypes = importedCustom;
+            localStorage.setItem(getLocalKey('records'), JSON.stringify(records));
+            localStorage.setItem(getLocalKey('custom'), JSON.stringify(customTypes));
+            renderRecords();
+          }
           closeBackupModal();
           alert('นำเข้าข้อมูลเรียบร้อยแล้ว');
         } catch {
@@ -806,7 +1031,9 @@
     // === INIT ===
     populateZoneSelects();
     renderZoneTabs();
-    renderRecords();
+    if (currentSession && currentSession.userKey) {
+      enterApp();
+    }
   </script>
 </body>
 </html>

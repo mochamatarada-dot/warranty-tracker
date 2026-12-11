@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>บันทึกประกันเครื่องใช้ไฟฟ้า | Home Appliance Warranty</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* === STYLES === */
+    * { font-family: 'Prompt', sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { background-color: #f4f6f9; color: #1e293b; padding-bottom: 90px; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .glass-header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+    }
+    .card-shadow {
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    }
+    .modal-backdrop {
+      background-color: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(3px);
+    }
+    .fab-shadow {
+      box-shadow: 0 6px 20px rgba(37, 99, 235, 0.4);
+    }
+  </style>
+</head>
+<body class="max-w-md mx-auto min-h-screen relative">
+
+  <!-- === HEADER & SUMMARY === -->
+  <header class="glass-header text-white px-4 pt-5 pb-6 rounded-b-3xl shadow-md">
+    <div class="flex items-center justify-between mb-4">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-2xl bg-white/15 flex items-center justify-center text-lg">
+          <i class="fa-solid fa-shield-halved text-sky-300"></i>
+        </div>
+        <div>
+          <h1 class="text-base font-semibold leading-tight">บันทึกประกันเครื่องใช้ไฟฟ้า</h1>
+          <p class="text-[11px] text-sky-200">เช็กวันเคลม • วันหมดอายุ • ลิงก์ลงทะเบียน</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button onclick="openCustomModal()" title="จัดการเครื่องใช้ไฟฟ้าเพิ่มเอง (สูงสุด 5 ชิ้น)"
+          class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center text-sm transition">
+          <i class="fa-solid fa-sliders"></i>
+        </button>
+        <button onclick="openBackupModal()" title="สำรอง/นำเข้าข้อมูล"
+          class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center text-sm transition">
+          <i class="fa-solid fa-cloud-arrow-down"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Summary Stats -->
+    <div class="grid grid-cols-4 gap-2 text-center">
+      <button onclick="setStatusFilter('all')" id="stat-all" class="bg-white/15 rounded-2xl py-2 px-1 transition ring-2 ring-sky-300">
+        <div class="text-lg font-bold leading-none" id="count-all">0</div>
+        <div class="text-[10px] text-sky-100 mt-1">ทั้งหมด</div>
+      </button>
+      <button onclick="setStatusFilter('active')" id="stat-active" class="bg-white/10 rounded-2xl py-2 px-1 transition">
+        <div class="text-lg font-bold leading-none text-emerald-300" id="count-active">0</div>
+        <div class="text-[10px] text-sky-100 mt-1">ในประกัน</div>
+      </button>
+      <button onclick="setStatusFilter('soon')" id="stat-soon" class="bg-white/10 rounded-2xl py-2 px-1 transition">
+        <div class="text-lg font-bold leading-none text-amber-300" id="count-soon">0</div>
+        <div class="text-[10px] text-sky-100 mt-1">ใกล้หมด</div>
+      </button>
+      <button onclick="setStatusFilter('expired')" id="stat-expired" class="bg-white/10 rounded-2xl py-2 px-1 transition">
+        <div class="text-lg font-bold leading-none text-rose-300" id="count-expired">0</div>
+        <div class="text-[10px] text-sky-100 mt-1">หมดอายุ</div>
+      </button>
+    </div>
+  </header>
+
+  <!-- === SEARCH & ZONE TABS === -->
+  <section class="px-4 mt-4 space-y-3">
+    <div class="relative">
+      <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+      <input type="text" id="searchInput" oninput="renderRecords()"
+        placeholder="ค้นหายี่ห้อ, ประเภท, รุ่น หรือหมายเหตุ..."
+        class="w-full pl-10 pr-4 py-2.5 bg-white rounded-2xl text-sm border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 card-shadow" />
+    </div>
+
+    <div id="zoneTabs" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+  </section>
+
+  <!-- === RECORD LIST === -->
+  <main id="recordList" class="px-4 mt-3 space-y-3"></main>
+
+  <!-- === FLOATING ADD BUTTON === -->
+  <button onclick="openRecordModal()"
+    class="fixed bottom-5 right-5 sm:right-auto sm:left-1/2 sm:translate-x-[148px] w-14 h-14 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xl flex items-center justify-center fab-shadow transition active:scale-95 z-30">
+    <i class="fa-solid fa-plus"></i>
+  </button>
+
+  <!-- === MODAL: ADD / EDIT RECORD === -->
+  <div id="recordModal" class="fixed inset-0 modal-backdrop hidden items-end sm:items-center justify-center z-40">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h2 id="modalTitle" class="text-base font-semibold text-slate-800 flex items-center gap-2">
+          <i class="fa-solid fa-file-circle-plus text-blue-600"></i> เพิ่มเครื่องใช้ไฟฟ้า
+        </h2>
+        <button onclick="closeRecordModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="recordForm" onsubmit="saveRecord(event)" class="space-y-3.5">
+        <input type="hidden" id="editId" />
+
+        <!-- Zone -->
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">โซนเครื่องใช้ไฟฟ้า</label>
+          <select id="zoneSelect" onchange="onZoneChange()" required
+            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </select>
+        </div>
+
+        <!-- Appliance Type -->
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-xs font-medium text-slate-600">ประเภทเครื่องใช้ไฟฟ้า</label>
+            <button type="button" onclick="openCustomModal()" class="text-[11px] text-blue-600 font-medium">
+              + เพิ่มตัวเลือกเอง (<span id="customSlotBadge">0/5</span>)
+            </button>
+          </div>
+          <select id="typeSelect" onchange="onTypeChange()" required
+            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </select>
+        </div>
+
+        <!-- Brand -->
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">ยี่ห้อ (Brand)</label>
+          <select id="brandSelect" onchange="onBrandChange()" required
+            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </select>
+          <input type="text" id="customBrandInput" placeholder="ระบุชื่อยี่ห้อด้วยตัวเอง..."
+            class="hidden mt-2 w-full px-3.5 py-2.5 bg-white border border-blue-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+
+        <!-- Model / Serial -->
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">รุ่น / Serial No. (ไม่บังคับ)</label>
+          <input type="text" id="modelInput" placeholder="เช่น MR-FX38EN หรือ S/N 123456"
+            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+
+        <!-- Dates -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">วันเริ่มเคลม / เริ่มประกัน *</label>
+            <input type="date" id="startDateInput" required
+              class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">วันหมดอายุประกัน *</label>
+            <input type="date" id="expiryDateInput" required
+              class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+
+        <!-- Quick Warranty Period Helper -->
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-[11px] text-slate-500">ตั้งวันหมดอายุเร็ว:</span>
+          <button type="button" onclick="addWarrantyYears(1)" class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-[11px] font-medium">+1 ปี</button>
+          <button type="button" onclick="addWarrantyYears(2)" class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-[11px] font-medium">+2 ปี</button>
+          <button type="button" onclick="addWarrantyYears(3)" class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-[11px] font-medium">+3 ปี</button>
+          <button type="button" onclick="addWarrantyYears(5)" class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-[11px] font-medium">+5 ปี</button>
+          <button type="button" onclick="addWarrantyYears(10)" class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-[11px] font-medium">+10 ปี</button>
+        </div>
+
+        <!-- Registration Link -->
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">ลิงก์การลงทะเบียนประกัน (URL)</label>
+          <div class="relative">
+            <i class="fa-solid fa-link absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input type="url" id="regLinkInput" placeholder="https://warranty.brand.com/register"
+              class="w-full pl-9 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+
+        <!-- Notes -->
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">หมายเหตุเพิ่มเติม</label>
+          <textarea id="noteInput" rows="2" placeholder="เช่น ซื้อจาก Shopee, ประกันคอมเพรสเซอร์ 10 ปี"
+            class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+        </div>
+
+        <button type="submit"
+          class="w-full py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm shadow-md transition active:scale-[0.98]">
+          <i class="fa-solid fa-floppy-disk mr-1.5"></i> บันทึกข้อมูล
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- === MODAL: CUSTOM APPLIANCES (MAX 5) === -->
+  <div id="customModal" class="fixed inset-0 modal-backdrop hidden items-end sm:items-center justify-center z-50">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[88vh] overflow-y-auto p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h2 class="text-base font-semibold text-slate-800 flex items-center gap-2">
+            <i class="fa-solid fa-wand-magic-sparkles text-indigo-600"></i> เพิ่มเครื่องใช้ไฟฟ้าเอง
+          </h2>
+          <p class="text-[11px] text-slate-500">เพิ่มตัวเลือกที่ไม่มีในระบบได้สูงสุด 5 ชิ้น (<span id="customCountText">0/5</span>)</p>
+        </div>
+        <button onclick="closeCustomModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="customForm" onsubmit="saveCustomAppliance(event)" class="space-y-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-200 mb-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">เลือกโซน</label>
+          <select id="customZoneSelect" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">ชื่อประเภทเครื่องใช้ไฟฟ้า *</label>
+          <input type="text" id="customTypeName" required placeholder="เช่น เครื่องทำน้ำแข็ง, เครื่องซีลสุญญากาศ"
+            class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">ยี่ห้อเริ่มต้น (คั่นด้วยลูกน้ำ ,)</label>
+          <input type="text" id="customTypeBrands" placeholder="เช่น Hicon, Xiaomi, Simplus"
+            class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm" />
+        </div>
+        <button type="submit" id="addCustomBtn"
+          class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition">
+          <i class="fa-solid fa-plus mr-1"></i> เพิ่มเข้ารายการตัวเลือก
+        </button>
+      </form>
+
+      <div id="customListContainer" class="space-y-2"></div>
+    </div>
+  </div>
+
+  <!-- === MODAL: BACKUP / RESTORE === -->
+  <div id="backupModal" class="fixed inset-0 modal-backdrop hidden items-end sm:items-center justify-center z-50">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-semibold text-slate-800 flex items-center gap-2">
+          <i class="fa-solid fa-database text-blue-600"></i> สำรอง / นำเข้าข้อมูล
+        </h2>
+        <button onclick="closeBackupModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-500 leading-relaxed">
+        ข้อมูลทั้งหมดถูกบันทึกไว้ในเบราว์เซอร์ของเครื่องนี้ สามารถส่งออกเป็นไฟล์ JSON เพื่อเก็บสำรองหรือย้ายไปเปิดบนเครื่องอื่นได้
+      </p>
+      <div class="grid grid-cols-2 gap-3">
+        <button onclick="exportData()" class="py-3 rounded-2xl bg-blue-600 text-white text-sm font-medium flex items-center justify-center gap-2">
+          <i class="fa-solid fa-download"></i> ส่งออก JSON
+        </button>
+        <label class="py-3 rounded-2xl bg-slate-100 text-slate-700 text-sm font-medium flex items-center justify-center gap-2 cursor-pointer">
+          <i class="fa-solid fa-upload"></i> นำเข้า JSON
+          <input type="file" accept=".json" onchange="importData(event)" class="hidden" />
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // === CONFIG ===
+    const CONFIG = {
+      STORAGE_RECORDS_KEY: 'appliance_warranty_records_v1',
+      STORAGE_CUSTOM_KEY: 'appliance_custom_types_v1',
+      MAX_CUSTOM_ITEMS: 5,
+      EXPIRING_SOON_DAYS: 30,
+      ZONES: [
+        {
+          id: 'kitchen',
+          name: 'ห้องครัวและเครื่องดื่ม',
+          icon: 'fa-utensils',
+          color: 'text-orange-600 bg-orange-50',
+          items: [
+            { name: 'ตู้เย็น', icon: 'fa-snowflake', brands: ['Mitsubishi Electric', 'Toshiba', 'Sharp', 'Hitachi', 'Samsung', 'LG', 'Haier'] },
+            { name: 'หม้อหุงข้าว', icon: 'fa-bowl-rice', brands: ['Sharp', 'Toshiba', 'Zojirushi', 'Tefal', 'Philips', 'Electrolux', 'Simplus', 'Gaabor'] },
+            { name: 'หม้อทอดไร้น้ำมัน', icon: 'fa-fire-burner', brands: ['Philips', 'Tefal', 'Electrolux', 'Xiaomi', 'Simplus', 'Gaabor', 'Smart Home'] },
+            { name: 'กาต้มน้ำไฟฟ้า', icon: 'fa-mug-hot', brands: ['Philips', 'Tefal', 'Electrolux', 'Sharp', 'Xiaomi', 'Smeg', 'Brewista', 'Fellow'] },
+            { name: 'กระติกน้ำร้อนไฟฟ้า', icon: 'fa-temperature-high', brands: ['Sharp', 'Toshiba', 'Panasonic', 'Zojirushi', 'Tiger'] },
+            { name: 'เครื่องปั่นน้ำผลไม้', icon: 'fa-blender', brands: ['Ninja', 'Vitamix', 'Philips', 'Deerma', 'Simplus'] },
+            { name: 'เครื่องชงกาแฟ', icon: 'fa-mug-saucer', brands: ['Nespresso', 'NESCAFÉ Dolce Gusto (Krups)', "De'Longhi", 'Breville', 'Duchess', 'Minimex', 'Philips', 'Electrolux', 'Moccamaster'] },
+            { name: 'เครื่องปิ้งขนมปัง', icon: 'fa-bread-slice', brands: ['Philips', 'Electrolux', 'Tefal', 'Sharp', 'Smeg', 'BALMUDA'] },
+            { name: 'เครื่องทำแซนวิช', icon: 'fa-burger', brands: ['Tefal', 'Philips', 'Electrolux', 'Severin', 'Verasu (Homemate)', 'Simplus', 'Bear', 'Bruno'] },
+            { name: 'ไมโครเวฟ / เตาอบไฟฟ้า / เตาติ๊ง', icon: 'fa-box-archive', brands: ['Sharp', 'Toshiba', 'Samsung', 'LG', 'Electrolux', 'Tefal', 'Hafele'] },
+            { name: 'เตาแม่เหล็กไฟฟ้า / เตาไฟฟ้าตั้งโต๊ะ / เตาฝัง', icon: 'fa-fire', brands: ['Philips', 'Electrolux', 'Xiaomi', 'Hafele', 'Tecnogas', 'Mex'] },
+            { name: 'เครื่องดูดควัน', icon: 'fa-fan', brands: ['Tecnogas', 'Mex', 'Hafele', 'Electrolux', 'Lucky Flame'] },
+            { name: 'เครื่องล้างจาน', icon: 'fa-sink', brands: ['Bosch', 'Electrolux', 'Hafele', 'Siemens', 'Samsung'] },
+            { name: 'เครื่องกรองน้ำ / ตู้กดน้ำร้อน-น้ำเย็น', icon: 'fa-droplet', brands: ['Coway', 'Philips', 'Xiaomi', 'Sharp', 'Mazuma', 'Stiebel Eltron'] },
+            { name: 'เครื่องล้างผักและผลไม้ (โอโซน/อัลตราโซนิก)', icon: 'fa-apple-whole', brands: ['Xiaomi', 'Bear', 'Deerma', 'Simplus'] },
+            { name: 'หม้อตุ๋น / หม้ออัดแรงดันไฟฟ้า / กระทะไฟฟ้า', icon: 'fa-kitchen-set', brands: ['Philips', 'Tefal', 'Instant Pot', 'Sharp', 'Otto', 'Imarflex'] },
+            { name: 'เครื่องคั้นน้ำผลไม้ / สกัดเย็น', icon: 'fa-lemon', brands: ['Hurom', 'Kuvings', 'Philips', 'Tefal'] },
+            { name: 'เครื่องตีแป้ง / เครื่องผสมอาหาร', icon: 'fa-cake-candles', brands: ['KitchenAid', 'Kenwood', 'Bosch', 'Electrolux', 'Verasu (Homemate)'] },
+            { name: 'ตู้แช่แข็ง / ตู้แช่ไวน์', icon: 'fa-wine-bottle', brands: ['Haier', 'Sanden Intercool', 'Mitsubishi Electric', 'Hisense'] }
+          ]
+        },
+        {
+          id: 'cleaning',
+          name: 'ทำความสะอาดและเสื้อผ้า',
+          icon: 'fa-broom',
+          color: 'text-cyan-600 bg-cyan-50',
+          items: [
+            { name: 'เครื่องดูดฝุ่น / หุ่นยนต์ดูดฝุ่น', icon: 'fa-robot', brands: ['Dyson', 'Roborock', 'Dreame', 'Xiaomi', 'Philips', 'Tefal', 'Karcher', 'Bosch'] },
+            { name: 'เครื่องซักผ้า', icon: 'fa-shirt', brands: ['LG', 'Electrolux', 'Samsung', 'Toshiba', 'Bosch', 'Haier'] },
+            { name: 'เตารีดไอน้ำ / เครื่องรีดไอน้ำถนอมผ้า', icon: 'fa-wand-sparkles', brands: ['Philips', 'Tefal', 'Electrolux', 'Xiaomi', 'Sharp'] },
+            { name: 'เครื่องอบผ้า / ตู้อบผ้าแห้ง', icon: 'fa-sun', brands: ['LG', 'Electrolux', 'Samsung', 'Bosch', 'Beko', 'Haier'] },
+            { name: 'เครื่องดูดไรฝุ่น', icon: 'fa-bed', brands: ['Deerma', 'Xiaomi', 'Dyson', 'IRIS OHYAMA', 'Hoover'] },
+            { name: 'เครื่องทำความสะอาดระบบไอน้ำ / ซักพรมและเบาะ', icon: 'fa-spray-can-sparkles', brands: ['Bissell', 'Karcher', 'Deerma', 'Xiaomi', 'Simplus'] },
+            { name: 'เครื่องกำจัดขุยผ้า', icon: 'fa-scissors', brands: ['Xiaomi', 'Philips', 'Deerma'] }
+          ]
+        },
+        {
+          id: 'air_bath',
+          name: 'อากาศ ห้องน้ำ ความปลอดภัย',
+          icon: 'fa-wind',
+          color: 'text-sky-600 bg-sky-50',
+          items: [
+            { name: 'พัดลม / พัดลมไอเย็น / ไร้ใบพัด', icon: 'fa-fan', brands: ['Hatari', 'Mitsubishi Electric', 'Sharp', 'Toshiba', 'Xiaomi', 'IRIS OHYAMA', 'Masterkool', 'Dyson'] },
+            { name: 'เครื่องฟอกอากาศ', icon: 'fa-wind', brands: ['Xiaomi', 'Levoit', 'Sharp', 'Philips', 'Daikin', 'Hitachi', 'Dyson', 'Blueair', 'LG'] },
+            { name: 'แอร์ (เครื่องปรับอากาศ)', icon: 'fa-temperature-low', brands: ['Mitsubishi Electric (Mr.Slim)', 'Daikin', 'Carrier', 'Samsung', 'LG', 'Haier', 'Hisense', 'TCL'] },
+            { name: 'เครื่องทำน้ำอุ่น / เครื่องทำน้ำร้อน', icon: 'fa-shower', brands: ['Panasonic', 'Stiebel Eltron', 'Sharp', 'Electrolux', 'Mazuma', 'Mex'] },
+            { name: 'เครื่องลดความชื้น', icon: 'fa-water', brands: ['Xiaomi', 'Sharp', 'LG', 'Electrolux', 'Carrier'] },
+            { name: 'พัดลมดูดอากาศ / พัดลมระบายอากาศ', icon: 'fa-circle-notch', brands: ['Mitsubishi Electric', 'Panasonic', 'Hatari'] },
+            { name: 'เครื่องพ่นอโรม่า / เครื่องเพิ่มความชื้น', icon: 'fa-spa', brands: ['Muji', 'Xiaomi', 'Deerma', 'Hanko'] },
+            { name: 'กล้องวงจรปิด (IP Camera) / กริ่งประตูอัจฉริยะ', icon: 'fa-video', brands: ['Xiaomi', 'Tapo (TP-Link)', 'Ezviz', 'Eufy', 'Imou'] },
+            { name: 'กลอนประตูดิจิทัล (Digital Door Lock)', icon: 'fa-lock', brands: ['Yale', 'Hafele', 'Samsung', 'Philips', 'Aqara'] }
+          ]
+        },
+        {
+          id: 'av_smart',
+          name: 'ภาพ เสียง และสมาร์ทโฮม',
+          icon: 'fa-tv',
+          color: 'text-indigo-600 bg-indigo-50',
+          items: [
+            { name: 'สมาร์ททีวี (Smart TV)', icon: 'fa-tv', brands: ['Samsung', 'LG', 'Sony', 'TCL', 'Hisense', 'Xiaomi'] },
+            { name: 'ซาวด์บาร์ / ลำโพงบลูทูธ', icon: 'fa-volume-high', brands: ['JBL', 'Marshall', 'Bose', 'Sony', 'Harman Kardon', 'Samsung'] },
+            { name: 'โปรเจคเตอร์ (Projector)', icon: 'fa-film', brands: ['XGIMI', 'Wanbo', 'Epson', 'Samsung', 'BenQ'] },
+            { name: 'เราเตอร์ Wi-Fi / Mesh Wi-Fi', icon: 'fa-wifi', brands: ['TP-Link', 'Asus', 'Xiaomi', 'Linksys'] },
+            { name: 'โคมไฟตั้งโต๊ะ / ไฟอัจฉริยะ', icon: 'fa-lightbulb', brands: ['Philips Hue', 'Xiaomi (Yeelight)', 'Ikea', 'Panasonic'] }
+          ]
+        },
+        {
+          id: 'personal',
+          name: 'ของใช้ส่วนตัวและสุขภาพ',
+          icon: 'fa-heart-pulse',
+          color: 'text-rose-600 bg-rose-50',
+          items: [
+            { name: 'ไดร์เป่าผม', icon: 'fa-wind', brands: ['Dyson', 'Dreame', 'Laifen', 'Panasonic', 'Philips', 'Lesasha', 'Xiaomi', 'Tescom'] },
+            { name: 'อุปกรณ์จัดแต่งทรงผม', icon: 'fa-wand-magic-sparkles', brands: ['Dyson', 'Create Ion', 'Kinujo', 'ReFa', 'Lesasha', 'Philips', 'Remington', 'Vivid & Vogue', 'Vodana', 'Super V Inter'] },
+            { name: 'เครื่องนวดไฟฟ้า / เครื่องนวดพกพา', icon: 'fa-hand-holding-heart', brands: ['OSIM', 'Amaxs', 'Restier', 'Makkawa', 'Xiaomi', 'Breo', 'Naipo', 'Philips', 'Theragun'] },
+            { name: 'แปรงสีฟันไฟฟ้า', icon: 'fa-tooth', brands: ['Oral-B', 'Philips Sonicare', 'Xiaomi', 'Oclean'] },
+            { name: 'เครื่องโกนหนวดไฟฟ้า / ปัตตาเลี่ยน', icon: 'fa-user-check', brands: ['Philips', 'Braun', 'Panasonic', 'Xiaomi'] },
+            { name: 'เครื่องชั่งน้ำหนักดิจิทัล', icon: 'fa-weight-scale', brands: ['Xiaomi', 'Tanita', 'Omron', 'Huawei'] },
+            { name: 'เครื่องวัดความดัน / วัดออกซิเจนปลายนิ้ว', icon: 'fa-heart-pulse', brands: ['Omron', 'Beurer', 'Yuwell'] },
+            { name: 'เครื่องฟอกอากาศพกพา / เครื่องพ่นละอองยา', icon: 'fa-lungs', brands: ['Omron', 'Yuwell', 'Philips'] }
+          ]
+        }
+      ]
+    };
+
+    // === STATE ===
+    let records = JSON.parse(localStorage.getItem(CONFIG.STORAGE_RECORDS_KEY) || '[]');
+    let customTypes = JSON.parse(localStorage.getItem(CONFIG.STORAGE_CUSTOM_KEY) || '[]');
+    let activeZoneFilter = 'all';
+    let activeStatusFilter = 'all';
+
+    // === LOGIC ===
+    function escapeHtml(str = '') {
+      return String(str).replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function getDaysRemaining(expiryDateStr) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const [y, m, d] = expiryDateStr.split('-').map(Number);
+      const exp = new Date(y, m - 1, d);
+      return Math.ceil((exp - today) / (1000 * 60 * 60 * 24));
+    }
+
+    function getStatus(expiryDateStr) {
+      const days = getDaysRemaining(expiryDateStr);
+      if (days < 0) return 'expired';
+      if (days <= CONFIG.EXPIRING_SOON_DAYS) return 'soon';
+      return 'active';
+    }
+
+    function formatThaiDate(dateStr) {
+      if (!dateStr) return '-';
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+      return `${d} ${months[m - 1]} ${y + 543}`;
+    }
+
+    function getZoneItems(zoneId) {
+      const zone = CONFIG.ZONES.find(z => z.id === zoneId);
+      const baseItems = zone ? zone.items : [];
+      const extras = customTypes
+        .filter(c => c.zoneId === zoneId)
+        .map(c => ({ name: c.name, icon: 'fa-plug', brands: c.brands, isCustom: true }));
+      return [...baseItems, ...extras];
+    }
+
+    function renderZoneTabs() {
+      const container = document.getElementById('zoneTabs');
+      const allTab = `
+        <button onclick="setZoneFilter('all')"
+          class="flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-medium whitespace-nowrap transition ${
+            activeZoneFilter === 'all' ? 'bg-slate-800 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200'
+          }">
+          <i class="fa-solid fa-layer-group"></i> ทุกโซน
+        </button>`;
+      const tabs = CONFIG.ZONES.map(z => `
+        <button onclick="setZoneFilter('${z.id}')"
+          class="flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-medium whitespace-nowrap transition ${
+            activeZoneFilter === z.id ? 'bg-blue-600 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200'
+          }">
+          <i class="fa-solid ${z.icon}"></i> ${z.name}
+        </button>`).join('');
+      container.innerHTML = allTab + tabs;
+    }
+
+    function setZoneFilter(zoneId) {
+      activeZoneFilter = zoneId;
+      renderZoneTabs();
+      renderRecords();
+    }
+
+    function setStatusFilter(status) {
+      activeStatusFilter = status;
+      ['all', 'active', 'soon', 'expired'].forEach(s => {
+        const el = document.getElementById(`stat-${s}`);
+        el.classList.toggle('ring-2', s === status);
+        el.classList.toggle('ring-sky-300', s === status);
+        el.classList.toggle('bg-white/15', s === status);
+        el.classList.toggle('bg-white/10', s !== status);
+      });
+      renderRecords();
+    }
+
+    function updateCounters() {
+      let active = 0, soon = 0, expired = 0;
+      records.forEach(r => {
+        const st = getStatus(r.expiryDate);
+        if (st === 'active') active++;
+        else if (st === 'soon') soon++;
+        else expired++;
+      });
+      document.getElementById('count-all').textContent = records.length;
+      document.getElementById('count-active').textContent = active;
+      document.getElementById('count-soon').textContent = soon;
+      document.getElementById('count-expired').textContent = expired;
+    }
+
+    function renderRecords() {
+      updateCounters();
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const container = document.getElementById('recordList');
+
+      const filtered = records
+        .filter(r => activeZoneFilter === 'all' || r.zoneId === activeZoneFilter)
+        .filter(r => activeStatusFilter === 'all' || getStatus(r.expiryDate) === activeStatusFilter)
+        .filter(r => !q || [r.type, r.brand, r.model, r.note].some(v => (v || '').toLowerCase().includes(q)))
+        .sort((a, b) => new Date(a.expiryDate) - new Date(b.expiryDate));
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-3xl p-8 text-center border border-slate-100 card-shadow">
+            <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3 text-2xl">
+              <i class="fa-solid fa-plug-circle-plus"></i>
+            </div>
+            <p class="text-sm font-medium text-slate-700">ยังไม่มีรายการเครื่องใช้ไฟฟ้า</p>
+            <p class="text-xs text-slate-400 mt-1">กดปุ่ม + ด้านล่างขวา เพื่อเริ่มบันทึกวันประกัน</p>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(r => {
+        const zone = CONFIG.ZONES.find(z => z.id === r.zoneId) || CONFIG.ZONES[0];
+        const typeObj = getZoneItems(r.zoneId).find(i => i.name === r.type);
+        const itemIcon = typeObj ? typeObj.icon : zone.icon;
+        const days = getDaysRemaining(r.expiryDate);
+        const status = getStatus(r.expiryDate);
+
+        let badgeClass = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        let badgeText = `เหลือ ${days} วัน`;
+        if (status === 'soon') {
+          badgeClass = 'bg-amber-50 text-amber-700 border-amber-200';
+          badgeText = days === 0 ? 'หมดอายุวันนี้!' : `ใกล้หมด (${days} วัน)`;
+        } else if (status === 'expired') {
+          badgeClass = 'bg-rose-50 text-rose-700 border-rose-200';
+          badgeText = `หมดอายุแล้ว (${Math.abs(days)} วัน)`;
+        }
+
+        const safeLink = r.regLink && /^https?:\/\//i.test(r.regLink) ? r.regLink : '';
+
+        return `
+          <article class="bg-white rounded-3xl p-4 border border-slate-100 card-shadow space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-start gap-3 min-w-0">
+                <div class="w-11 h-11 rounded-2xl ${zone.color} flex items-center justify-center text-lg shrink-0">
+                  <i class="fa-solid ${itemIcon}"></i>
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(r.brand)}</span>
+                    <span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${escapeHtml(r.type)}</span>
+                  </div>
+                  ${r.model ? `<p class="text-xs text-slate-500 mt-0.5 truncate">รุ่น/SN: ${escapeHtml(r.model)}</p>` : ''}
+                </div>
+              </div>
+              <span class="text-[11px] font-medium px-2.5 py-1 rounded-full border shrink-0 ${badgeClass}">
+                ${badgeText}
+              </span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 bg-slate-50 rounded-2xl p-2.5 text-xs">
+              <div>
+                <span class="text-[10px] text-slate-400 block">วันเริ่มเคลม / ประกัน</span>
+                <span class="font-medium text-slate-700"><i class="fa-regular fa-calendar-check text-blue-500 mr-1"></i>${formatThaiDate(r.startDate)}</span>
+              </div>
+              <div>
+                <span class="text-[10px] text-slate-400 block">วันหมดอายุ</span>
+                <span class="font-medium text-slate-700"><i class="fa-regular fa-calendar-xmark text-rose-500 mr-1"></i>${formatThaiDate(r.expiryDate)}</span>
+              </div>
+            </div>
+
+            ${r.note ? `<p class="text-xs text-slate-500 bg-slate-50/70 px-3 py-1.5 rounded-xl"><i class="fa-regular fa-note-sticky mr-1.5 text-slate-400"></i>${escapeHtml(r.note)}</p>` : ''}
+
+            <div class="flex items-center justify-between pt-1 border-t border-slate-100">
+              ${safeLink ? `
+                <a href="${escapeHtml(safeLink)}" target="_blank" rel="noopener noreferrer"
+                  class="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-xl transition">
+                  <i class="fa-solid fa-arrow-up-right-from-square"></i> ลิงก์ลงทะเบียน
+                </a>
+              ` : `<span class="text-[11px] text-slate-400">ไม่มีลิงก์ลงทะเบียน</span>`}
+
+              <div class="flex items-center gap-1.5">
+                <button onclick="openRecordModal('${r.id}')" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-blue-600 flex items-center justify-center text-xs transition">
+                  <i class="fa-solid fa-pen"></i>
+                </button>
+                <button onclick="deleteRecord('${r.id}')" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 flex items-center justify-center text-xs transition">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+              </div>
+            </div>
+          </article>`;
+      }).join('');
+    }
+
+    // === FORM & DROPDOWN HANDLERS ===
+    function populateZoneSelects() {
+      const options = CONFIG.ZONES.map(z => `<option value="${z.id}">${z.name}</option>`).join('');
+      document.getElementById('zoneSelect').innerHTML = options;
+      document.getElementById('customZoneSelect').innerHTML = options;
+    }
+
+    function onZoneChange(selectedType = null, selectedBrand = null) {
+      const zoneId = document.getElementById('zoneSelect').value;
+      const items = getZoneItems(zoneId);
+      const typeSelect = document.getElementById('typeSelect');
+      typeSelect.innerHTML = items.map(item =>
+        `<option value="${escapeHtml(item.name)}">${escapeHtml(item.name)}${item.isCustom ? ' (เพิ่มเอง)' : ''}</option>`
+      ).join('');
+      if (selectedType) typeSelect.value = selectedType;
+      onTypeChange(selectedBrand);
+    }
+
+    function onTypeChange(selectedBrand = null) {
+      const zoneId = document.getElementById('zoneSelect').value;
+      const typeName = document.getElementById('typeSelect').value;
+      const item = getZoneItems(zoneId).find(i => i.name === typeName);
+      const brands = item ? item.brands : [];
+      const brandSelect = document.getElementById('brandSelect');
+      brandSelect.innerHTML = brands.map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('') +
+        `<option value="__other__">อื่นๆ (พิมพ์ยี่ห้อเอง)</option>`;
+
+      const customInput = document.getElementById('customBrandInput');
+      if (selectedBrand) {
+        if (brands.includes(selectedBrand)) {
+          brandSelect.value = selectedBrand;
+          customInput.classList.add('hidden');
+          customInput.required = false;
+        } else {
+          brandSelect.value = '__other__';
+          customInput.value = selectedBrand;
+          customInput.classList.remove('hidden');
+          customInput.required = true;
+        }
+      } else {
+        onBrandChange();
+      }
+    }
+
+    function onBrandChange() {
+      const isOther = document.getElementById('brandSelect').value === '__other__';
+      const customInput = document.getElementById('customBrandInput');
+      customInput.classList.toggle('hidden', !isOther);
+      customInput.required = isOther;
+      if (isOther) customInput.focus();
+    }
+
+    function addWarrantyYears(years) {
+      const startVal = document.getElementById('startDateInput').value;
+      const baseDate = startVal ? new Date(startVal) : new Date();
+      if (!startVal) {
+        document.getElementById('startDateInput').value = baseDate.toISOString().split('T')[0];
+      }
+      baseDate.setFullYear(baseDate.getFullYear() + years);
+      document.getElementById('expiryDateInput').value = baseDate.toISOString().split('T')[0];
+    }
+
+    function openRecordModal(id = null) {
+      document.getElementById('customSlotBadge').textContent = `${customTypes.length}/${CONFIG.MAX_CUSTOM_ITEMS}`;
+      const modal = document.getElementById('recordModal');
+      const form = document.getElementById('recordForm');
+      form.reset();
+      document.getElementById('editId').value = '';
+      document.getElementById('customBrandInput').classList.add('hidden');
+
+      if (id) {
+        const rec = records.find(r => r.id === id);
+        if (!rec) return;
+        document.getElementById('modalTitle').innerHTML = '<i class="fa-solid fa-pen-to-square text-blue-600"></i> แก้ไขข้อมูลประกัน';
+        document.getElementById('editId').value = rec.id;
+        document.getElementById('zoneSelect').value = rec.zoneId;
+        onZoneChange(rec.type, rec.brand);
+        document.getElementById('modelInput').value = rec.model || '';
+        document.getElementById('startDateInput').value = rec.startDate;
+        document.getElementById('expiryDateInput').value = rec.expiryDate;
+        document.getElementById('regLinkInput').value = rec.regLink || '';
+        document.getElementById('noteInput').value = rec.note || '';
+      } else {
+        document.getElementById('modalTitle').innerHTML = '<i class="fa-solid fa-file-circle-plus text-blue-600"></i> เพิ่มเครื่องใช้ไฟฟ้า';
+        document.getElementById('zoneSelect').value = activeZoneFilter !== 'all' ? activeZoneFilter : CONFIG.ZONES[0].id;
+        onZoneChange();
+        const todayStr = new Date().toISOString().split('T')[0];
+        document.getElementById('startDateInput').value = todayStr;
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeRecordModal() {
+      const modal = document.getElementById('recordModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveRecord(e) {
+      e.preventDefault();
+      const id = document.getElementById('editId').value;
+      const brandVal = document.getElementById('brandSelect').value;
+      const finalBrand = brandVal === '__other__' ? document.getElementById('customBrandInput').value.trim() : brandVal;
+
+      const payload = {
+        id: id || 'rec_' + Date.now(),
+        zoneId: document.getElementById('zoneSelect').value,
+        type: document.getElementById('typeSelect').value,
+        brand: finalBrand,
+        model: document.getElementById('modelInput').value.trim(),
+        startDate: document.getElementById('startDateInput').value,
+        expiryDate: document.getElementById('expiryDateInput').value,
+        regLink: document.getElementById('regLinkInput').value.trim(),
+        note: document.getElementById('noteInput').value.trim()
+      };
+
+      if (id) {
+        records = records.map(r => r.id === id ? payload : r);
+      } else {
+        records.push(payload);
+      }
+
+      localStorage.setItem(CONFIG.STORAGE_RECORDS_KEY, JSON.stringify(records));
+      closeRecordModal();
+      renderRecords();
+    }
+
+    function deleteRecord(id) {
+      if (!confirm('ต้องการลบรายการเครื่องใช้ไฟฟ้านี้ใช่หรือไม่?')) return;
+      records = records.filter(r => r.id !== id);
+      localStorage.setItem(CONFIG.STORAGE_RECORDS_KEY, JSON.stringify(records));
+      renderRecords();
+    }
+
+    // === CUSTOM APPLIANCE TYPES (MAX 5) ===
+    function openCustomModal() {
+      renderCustomList();
+      const modal = document.getElementById('customModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeCustomModal() {
+      const modal = document.getElementById('customModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderCustomList() {
+      const count = customTypes.length;
+      document.getElementById('customCountText').textContent = `${count}/${CONFIG.MAX_CUSTOM_ITEMS}`;
+      document.getElementById('customSlotBadge').textContent = `${count}/${CONFIG.MAX_CUSTOM_ITEMS}`;
+      const btn = document.getElementById('addCustomBtn');
+      const isFull = count >= CONFIG.MAX_CUSTOM_ITEMS;
+      btn.disabled = isFull;
+      btn.classList.toggle('opacity-50', isFull);
+      btn.textContent = isFull ? 'ครบโควต้าเพิ่มเอง 5 ชิ้นแล้ว' : '+ เพิ่มเข้ารายการตัวเลือก';
+
+      const container = document.getElementById('customListContainer');
+      if (count === 0) {
+        container.innerHTML = `<p class="text-xs text-center text-slate-400 py-3">ยังไม่มีรายการที่เพิ่มเอง</p>`;
+        return;
+      }
+
+      container.innerHTML = customTypes.map(c => {
+        const z = CONFIG.ZONES.find(zone => zone.id === c.zoneId);
+        return `
+          <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5">
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-slate-800 truncate">${escapeHtml(c.name)}</div>
+              <div class="text-[11px] text-slate-500 truncate">${z ? z.name : ''} • ยี่ห้อ: ${escapeHtml(c.brands.join(', ') || 'ระบุเอง')}</div>
+            </div>
+            <button onclick="deleteCustomAppliance('${c.id}')" class="w-8 h-8 rounded-xl text-rose-500 hover:bg-rose-50 flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-trash text-xs"></i>
+            </button>
+          </div>`;
+      }).join('');
+    }
+
+    function saveCustomAppliance(e) {
+      e.preventDefault();
+      if (customTypes.length >= CONFIG.MAX_CUSTOM_ITEMS) return;
+      const zoneId = document.getElementById('customZoneSelect').value;
+      const name = document.getElementById('customTypeName').value.trim();
+      const brandsRaw = document.getElementById('customTypeBrands').value.trim();
+      const brands = brandsRaw ? brandsRaw.split(',').map(b => b.trim()).filter(Boolean) : [];
+
+      customTypes.push({ id: 'cust_' + Date.now(), zoneId, name, brands });
+      localStorage.setItem(CONFIG.STORAGE_CUSTOM_KEY, JSON.stringify(customTypes));
+      document.getElementById('customForm').reset();
+      renderCustomList();
+      onZoneChange(name);
+    }
+
+    function deleteCustomAppliance(id) {
+      customTypes = customTypes.filter(c => c.id !== id);
+      localStorage.setItem(CONFIG.STORAGE_CUSTOM_KEY, JSON.stringify(customTypes));
+      renderCustomList();
+      onZoneChange();
+    }
+
+    // === BACKUP / RESTORE ===
+    function openBackupModal() {
+      const modal = document.getElementById('backupModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeBackupModal() {
+      const modal = document.getElementById('backupModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function exportData() {
+      const data = { records, customTypes, exportedAt: new Date().toISOString() };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `appliance-warranty-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importData(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (Array.isArray(parsed.records)) records = parsed.records;
+          if (Array.isArray(parsed.customTypes)) customTypes = parsed.customTypes.slice(0, CONFIG.MAX_CUSTOM_ITEMS);
+          localStorage.setItem(CONFIG.STORAGE_RECORDS_KEY, JSON.stringify(records));
+          localStorage.setItem(CONFIG.STORAGE_CUSTOM_KEY, JSON.stringify(customTypes));
+          renderRecords();
+          closeBackupModal();
+          alert('นำเข้าข้อมูลเรียบร้อยแล้ว');
+        } catch {
+          alert('ไฟล์ JSON ไม่ถูกต้อง');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // === INIT ===
+    populateZoneSelects();
+    renderZoneTabs();
+    renderRecords();
+  </script>
+</body>
+</html>

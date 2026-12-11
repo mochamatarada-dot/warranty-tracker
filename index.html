@@ -101,7 +101,7 @@
           class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center text-sm transition">
           <i class="fa-solid fa-sliders"></i>
         </button>
-        <button onclick="openBackupModal()" title="สำรอง/นำเข้า JSON"
+        <button onclick="openBackupModal()" title="ส่งออก CSV / สำรอง JSON"
           class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center text-sm transition">
           <i class="fa-solid fa-cloud-arrow-down"></i>
         </button>
@@ -288,25 +288,34 @@
     </div>
   </div>
 
-  <!-- === MODAL: BACKUP / RESTORE === -->
+  <!-- === MODAL: BACKUP / RESTORE / EXPORT CSV === -->
   <div id="backupModal" class="fixed inset-0 modal-backdrop hidden items-end sm:items-center justify-center z-50">
     <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
         <h2 class="text-base font-semibold text-slate-800 flex items-center gap-2">
-          <i class="fa-solid fa-database text-blue-600"></i> สำรอง / นำเข้าข้อมูล (JSON)
+          <i class="fa-solid fa-database text-blue-600"></i> ส่งออก / สำรองข้อมูล
         </h2>
         <button onclick="closeBackupModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">
           <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
+
       <p class="text-xs text-slate-500 leading-relaxed">
-        ข้อมูลของคุณซิงก์ออนไลน์อัตโนมัติผ่าน Supabase แล้ว แต่สามารถส่งออกเป็นไฟล์ JSON เพื่อเก็บสำรองเพิ่มเติมได้
+        ส่งออกเป็นไฟล์ <b>CSV</b> เพื่อเปิดหรือนำเข้าใน Google Sheets / Excel หรือสำรองเป็นไฟล์ <b>JSON</b> สำหรับกู้คืนข้อมูล
       </p>
-      <div class="grid grid-cols-2 gap-3">
-        <button onclick="exportData()" class="py-3 rounded-2xl bg-blue-600 text-white text-sm font-medium flex items-center justify-center gap-2">
+
+      <!-- Export CSV Button -->
+      <button onclick="exportCSV()"
+        class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium flex items-center justify-center gap-2 shadow-sm transition active:scale-[0.98]">
+        <i class="fa-solid fa-file-csv text-base"></i> ส่งออกเป็น CSV (Google Sheets)
+      </button>
+
+      <!-- Backup / Restore JSON -->
+      <div class="grid grid-cols-2 gap-3 pt-1 border-t border-slate-100">
+        <button onclick="exportData()" class="py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium flex items-center justify-center gap-2 transition">
           <i class="fa-solid fa-download"></i> ส่งออก JSON
         </button>
-        <label class="py-3 rounded-2xl bg-slate-100 text-slate-700 text-sm font-medium flex items-center justify-center gap-2 cursor-pointer">
+        <label class="py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium flex items-center justify-center gap-2 cursor-pointer transition">
           <i class="fa-solid fa-upload"></i> นำเข้า JSON
           <input type="file" accept=".json" onchange="importData(event)" class="hidden" />
         </label>
@@ -953,7 +962,7 @@
       onZoneChange();
     }
 
-    // === BACKUP / RESTORE ===
+    // === BACKUP / RESTORE / EXPORT CSV ===
     function openBackupModal() {
       const modal = document.getElementById('backupModal');
       modal.classList.remove('hidden');
@@ -964,6 +973,60 @@
       const modal = document.getElementById('backupModal');
       modal.classList.add('hidden');
       modal.classList.remove('flex');
+    }
+
+    function csvEscape(val = '') {
+      const str = String(val ?? '').replace(/\r?\n/g, ' ');
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+
+    function exportCSV() {
+      if (records.length === 0) {
+        alert('ยังไม่มีข้อมูลเครื่องใช้ไฟฟ้าสำหรับส่งออก');
+        return;
+      }
+
+      const headers = [
+        'โซน',
+        'ประเภทเครื่องใช้ไฟฟ้า',
+        'ยี่ห้อ',
+        'รุ่น / Serial No.',
+        'วันเริ่มเคลม / ประกัน',
+        'วันหมดอายุ',
+        'สถานะ',
+        'วันคงเหลือ',
+        'ลิงก์ลงทะเบียน',
+        'หมายเหตุ'
+      ];
+
+      const sorted = [...records].sort((a, b) => new Date(a.expiryDate) - new Date(b.expiryDate));
+      const rows = sorted.map(r => {
+        const zone = CONFIG.ZONES.find(z => z.id === r.zoneId);
+        const days = getDaysRemaining(r.expiryDate);
+        const status = getStatus(r.expiryDate);
+        const statusLabel = status === 'expired' ? 'หมดอายุแล้ว' : status === 'soon' ? 'ใกล้หมดอายุ' : 'อยู่ในประกัน';
+        return [
+          zone ? zone.name : r.zoneId,
+          r.type,
+          r.brand,
+          r.model || '',
+          r.startDate,
+          r.expiryDate,
+          statusLabel,
+          days,
+          r.regLink || '',
+          r.note || ''
+        ].map(csvEscape).join(',');
+      });
+
+      const csvContent = '\uFEFF' + [headers.map(csvEscape).join(','), ...rows].join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `appliance-warranty-${currentSession.displayName}-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
     }
 
     function exportData() {
